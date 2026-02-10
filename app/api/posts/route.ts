@@ -47,3 +47,33 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: "DB error" }, { status: 500 })
   }
 }
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json()
+    const { id, title, content, category, image_url = null, status = 'draft' } = body
+
+    if (!title || !content || !category) {
+      return NextResponse.json({ error: 'Missing fields' }, { status: 400 })
+    }
+
+    if (id) {
+      // update
+      const res = await query(
+        `UPDATE posts SET title=$1, content=$2, category=$3, image_url=$4, status=$5, updated_at=NOW() WHERE id=$6 RETURNING *`,
+        [title, content, category, image_url, status, id]
+      )
+      return NextResponse.json(res.rows?.[0] ?? null)
+    }
+
+    // insert
+    const res = await query(
+      `INSERT INTO posts (title, content, category, image_url, status, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,NOW(),NOW()) RETURNING *`,
+      [title, content, category, image_url, status]
+    )
+    return NextResponse.json(res.rows?.[0] ?? null)
+  } catch (err) {
+    console.error('DB create/update error:', err)
+    return NextResponse.json({ error: 'DB error' }, { status: 500 })
+  }
+}

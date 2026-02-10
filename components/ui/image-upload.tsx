@@ -44,14 +44,23 @@ export function ImageUpload({ value, onChange, label = "Kapak Görseli" }: Image
   const handleFileUpload = async (file: File) => {
     setIsUploading(true)
     try {
-      // Convert file to base64 for local storage
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        const base64 = reader.result as string
-        // For now, store base64 or use local path
-        onChange(base64, null)
-      }
-      reader.readAsDataURL(file)
+      // Read file as DataURL and send JSON to upload route (safer for Node runtime)
+      const reader = await new Promise<string | ArrayBuffer | null>((resolve, reject) => {
+        const r = new FileReader()
+        r.onload = () => resolve(r.result)
+        r.onerror = () => reject(r.error)
+        r.readAsDataURL(file)
+      })
+      const dataUrl = typeof reader === "string" ? reader : null
+      if (!dataUrl) throw new Error("Failed to read file")
+      const res = await fetch("/api/upload", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: file.name, data: dataUrl }),
+      })
+      if (!res.ok) throw new Error("Upload failed")
+      const data = await res.json()
+      onChange(data.url || null, null)
     } catch (error) {
       console.error("Resim yükleme hatası:", error)
       alert("Resim yüklenirken bir hata oluştu.")
