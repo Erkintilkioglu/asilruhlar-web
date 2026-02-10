@@ -1,0 +1,42 @@
+version: '3.8'
+services:
+  db:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: appdb
+    volumes:
+      - db_data:/var/lib/postgresql/data
+      - ./supabase-schema.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+      - ./supabase-settings-schema.sql:/docker-entrypoint-initdb.d/02-settings.sql:ro
+      - ./supabase-site-settings.sql:/docker-entrypoint-initdb.d/03-site-settings.sql:ro
+    ports:
+      - 5432:5432
+
+  web:
+    build: .
+    depends_on:
+      - db
+    ports:
+      - 3000:3000
+    environment:
+      DATABASE_URL: postgres://postgres:postgres@db:5432/appdb
+      NODE_ENV: production
+    volumes:
+      - ./public/uploads:/app/public/uploads
+    command: npm start
+
+  pgadmin:
+    image: dpage/pgadmin4:7
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@local
+      PGADMIN_DEFAULT_PASSWORD: admin
+    ports:
+      - 8080:80
+    depends_on:
+      - db
+
+volumes:
+  db_data:
